@@ -1,5 +1,11 @@
 # Changelog
 
+## [8.15.2] 2026-11-30
+
+### Fixed
+
+- [TD-8514] Relation listings return the relation `updated_at` instead of the linked resource's
+
 ## [8.15.1] 2026-11-25
 
 ### Changed
