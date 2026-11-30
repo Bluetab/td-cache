@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [8.15.2] 20206-11-30
 
 ### Fixed
 
