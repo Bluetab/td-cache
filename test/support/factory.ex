@@ -110,7 +110,9 @@ defmodule TdCache.Factory do
       id: unique_id(),
       name: sequence("group_name"),
       description: sequence("group_description"),
-      alias: sequence("group_alias")
+      alias: sequence("group_alias"),
+      external_id: sequence("group_external_id"),
+      origin: sequence("group_origin")
     }
   end
 
