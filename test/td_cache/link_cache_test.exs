@@ -341,6 +341,26 @@ defmodule TdCache.LinkCacheTest do
       assert l.disabled_reason == ""
     end
 
+    test "list returns the relation updated_at instead of the structure updated_at" do
+      relation_updated_at = ~U[2020-01-02 03:04:05.000000Z]
+      %{id: concept_id} = concept = build(:concept)
+      structure = build(:structure, updated_at: ~U[2019-06-07 08:09:10.000000Z])
+
+      ConceptCache.put(concept)
+      StructureCache.put(structure)
+
+      put_link(%{
+        source_id: concept_id,
+        target_id: structure.id,
+        source_type: "business_concept",
+        target_type: "data_structure",
+        updated_at: relation_updated_at
+      })
+
+      assert {:ok, [link]} = LinkCache.list("business_concept", concept_id, "data_structure")
+      assert link.updated_at == "#{relation_updated_at}"
+    end
+
     test "updates a cached link when disabled_at has changed", context do
       link = context[:link]
       assert {:ok, [0, 6, 1, 1, 1, 1, 1]} == LinkCache.put(link)
