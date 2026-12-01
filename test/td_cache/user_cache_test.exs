@@ -283,21 +283,94 @@ defmodule TdCache.UserCacheTest do
   describe "user_groups" do
     test "put_group returns OK" do
       group = build(:group)
-      assert {:ok, [_, 2, 1, 1, 1]} = put_user_group(group)
+      assert {:ok, [_, 5, 1, 1, 1]} = put_user_group(group)
     end
 
-    test "get_group returns a map with name and alias" do
+    test "get_group returns a map with the group attributes" do
       group = build(:group)
       put_user_group(group)
       {:ok, g} = UserCache.get_group(group.id)
       assert g == expected_group_cache(group)
     end
 
-    test "get_group_by_name returns a map with name and alias " do
+    test "get_group returns the description, external_id and origin of the group" do
+      group =
+        :group
+        |> build()
+        |> Map.merge(%{description: "A group", external_id: "ext-1", origin: "directory"})
+
+      put_user_group(group)
+
+      assert {:ok, g} = UserCache.get_group(group.id)
+
+      assert %{description: "A group", external_id: "ext-1", origin: "directory"} = g
+    end
+
+    test "get_group_by_name returns a map with the group attributes" do
       group = build(:group)
       put_user_group(group)
       {:ok, g} = UserCache.get_group_by_name(group.name)
       assert g == expected_group_cache(group)
+    end
+
+    test "list_groups returns the attributes of every group" do
+      group1 = build(:group)
+      group2 = build(:group)
+      put_user_group(group1)
+      put_user_group(group2)
+
+      assert {:ok, groups} = UserCache.list_groups()
+
+      assert expected_group_cache(group1) in groups
+      assert expected_group_cache(group2) in groups
+    end
+
+    test "put_group stores unset optional attributes as empty strings" do
+      group = :group |> build() |> Map.merge(%{description: nil, external_id: nil, origin: nil})
+
+      put_user_group(group)
+
+      assert {:ok, g} = UserCache.get_group(group.id)
+      assert %{description: "", external_id: "", origin: ""} = g
+      assert g.name == group.name
+      assert g.alias == group.alias
+    end
+
+    test "put_group only stores name and alias if the group has no other attributes" do
+      group = %{id: unique_id(), name: "group_name", alias: "group_alias"}
+
+      put_user_group(group)
+
+      assert {:ok, g} = UserCache.get_group(group.id)
+      assert g == group
+    end
+
+    test "put_group ignores attributes that are not group properties" do
+      group = :group |> build() |> Map.merge(%{users: [1, 2], foo: "bar"})
+
+      put_user_group(group)
+
+      assert {:ok, g} = UserCache.get_group(group.id)
+      assert g == expected_group_cache(group)
+      refute Map.has_key?(g, :users)
+      refute Map.has_key?(g, :foo)
+    end
+
+    test "put_group replaces the attributes of the previously cached group" do
+      group = build(:group)
+      put_user_group(group)
+
+      updated_group = %{group | external_id: "new_external_id", origin: "new_origin"}
+      assert {:ok, _} = UserCache.put_group(updated_group)
+
+      assert {:ok, g} = UserCache.get_group(group.id)
+      assert g == expected_group_cache(updated_group)
+
+      minimal_group = Map.take(group, [:id, :name, :alias])
+      assert {:ok, _} = UserCache.put_group(minimal_group)
+
+      assert {:ok, g} = UserCache.get_group(group.id)
+      assert g == minimal_group
     end
 
     test "get_group_by_name returns a group by alias" do
@@ -582,7 +655,11 @@ defmodule TdCache.UserCacheTest do
     UserCache.put_group(group)
   end
 
-  defp expected_group_cache(%{id: id, name: name, alias: group_alias}) do
-    %{id: id, name: name, alias: group_alias}
+  defp expected_group_cache(%{id: id} = group) do
+    group
+    |> Map.take([:name, :alias, :description, :external_id, :origin])
+    |> Map.put(:id, id)
   end
+
+  defp unique_id, do: System.unique_integer([:positive])
 end
