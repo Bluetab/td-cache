@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- [TD-8809] Find internationalization definitions by value across active languages, scoped by message prefix
+
 ## [8.15.3] 2026-12-01
 
 ### Added

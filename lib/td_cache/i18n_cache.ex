@@ -51,6 +51,21 @@ defmodule TdCache.I18nCache do
 
   def get_definitions_by_value(value, lang, opts \\ [])
 
+  def get_definitions_by_value(value, :all, opts) do
+    prefix = Keyword.get(opts, :prefix, "")
+    pattern = "#{@i18n_key}:*:#{prefix}*"
+
+    definitions =
+      for definition_key <- Redix.keys!(pattern),
+          ["i18n", _lang, message_id] <- [String.split(definition_key, ":", parts: 3)],
+          String.starts_with?(message_id, prefix),
+          read_definition(definition_key) == value do
+        %{definition: value, message_id: message_id}
+      end
+
+    Enum.uniq_by(definitions, & &1.message_id)
+  end
+
   def get_definitions_by_value(value, lang, opts) do
     prefix = Keyword.get(opts, :prefix, "")
 
