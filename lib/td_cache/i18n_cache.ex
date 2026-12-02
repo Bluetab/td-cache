@@ -64,7 +64,6 @@ defmodule TdCache.I18nCache do
 
   def get_definitions_by_value_all_languages(value, opts \\ []) do
     prefix = Keyword.get(opts, :prefix, "")
-
     pattern = "#{@i18n_key}:*:#{prefix}*"
 
     pattern
@@ -72,11 +71,9 @@ defmodule TdCache.I18nCache do
     |> Enum.flat_map(fn definition_key ->
       case String.split(definition_key, ":", parts: 3) do
         ["i18n", _lang, message_id] when is_binary(message_id) ->
-          if String.starts_with?(message_id, prefix) do
-            case get_cache(definition_key, fn -> read_definition(definition_key) end, []) do
-              ^value -> [%{definition: value, message_id: message_id}]
-              _ -> []
-            end
+          if String.starts_with?(message_id, prefix) and
+               read_definition(definition_key) == value do
+            [%{definition: value, message_id: message_id}]
           else
             []
           end
