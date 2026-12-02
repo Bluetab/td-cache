@@ -121,6 +121,7 @@ defmodule TdCache.ImplementationCache do
     {:id, :integer},
     {:implementation_ref, :integer},
     {:deleted_at, :datetime},
+    {:deprecated_at, :datetime},
     {:domain_id, :integer},
     {:rule_id, :integer},
     {:goal, :float},
@@ -238,13 +239,28 @@ defmodule TdCache.ImplementationCache do
            implementation,
          opts
        ) do
-    [last_updated, last_deleted] =
-      Redix.command!(["HMGET", "implementation:#{implementation_ref}", :updated_at, :deleted_at])
+    last =
+      Redix.command!([
+        "HMGET",
+        "implementation:#{implementation_ref}",
+        :updated_at,
+        :deleted_at,
+        :deprecated_at
+      ])
 
-    implementation
-    |> Map.put(:updated_at, "#{updated_at}")
-    |> Map.put(:deleted_at, "#{deleted_at}")
-    |> put_implementation(last_updated, last_deleted, opts[:force])
+    implementation =
+      implementation
+      |> Map.put(:updated_at, "#{updated_at}")
+      |> Map.put(:deleted_at, "#{deleted_at}")
+      |> maybe_stringify_deprecated_at()
+
+    current = [
+      implementation.updated_at,
+      implementation.deleted_at,
+      Map.get(implementation, :deprecated_at)
+    ]
+
+    put_implementation(implementation, current, last, opts[:force])
   end
 
   defp put_implementation(%{} = implementation, opts) do
@@ -253,15 +269,19 @@ defmodule TdCache.ImplementationCache do
     |> put_implementation(opts)
   end
 
-  defp put_implementation(%{updated_at: ts, deleted_at: ds}, ts, ds, false), do: {:ok, []}
+  defp put_implementation(_implementation, dates, dates, force) when force in [false, nil],
+    do: {:ok, []}
 
-  defp put_implementation(%{updated_at: ts, deleted_at: ds}, ts, ds, nil), do: {:ok, []}
-
-  defp put_implementation(implementation, _last_updated, _last_deleted, _force) do
+  defp put_implementation(implementation, _current, _last, _force) do
     implementation
     |> implementation_commands()
     |> Redix.transaction_pipeline()
   end
+
+  defp maybe_stringify_deprecated_at(%{deprecated_at: deprecated_at} = implementation),
+    do: Map.put(implementation, :deprecated_at, "#{deprecated_at}")
+
+  defp maybe_stringify_deprecated_at(implementation), do: implementation
 
   defp implementation_commands(%{implementation_ref: implementation_ref} = implementation) do
     props_keys = Enum.map(@props, fn {key, _} -> key end)
