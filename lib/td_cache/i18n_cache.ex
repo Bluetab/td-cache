@@ -51,6 +51,21 @@ defmodule TdCache.I18nCache do
 
   def get_definitions_by_value(value, lang, opts \\ [])
 
+  def get_definitions_by_value(value, :all, opts) do
+    prefix = Keyword.get(opts, :prefix, "")
+    pattern = "#{@i18n_key}:*:#{prefix}*"
+
+    definitions =
+      for definition_key <- Redix.keys!(pattern),
+          ["i18n", _lang, message_id] <- [String.split(definition_key, ":", parts: 3)],
+          String.starts_with?(message_id, prefix),
+          read_definition(definition_key) == value do
+        %{definition: value, message_id: message_id}
+      end
+
+    Enum.uniq_by(definitions, & &1.message_id)
+  end
+
   def get_definitions_by_value(value, lang, opts) do
     prefix = Keyword.get(opts, :prefix, "")
 
@@ -60,29 +75,6 @@ defmodule TdCache.I18nCache do
     |> Enum.map(fn {message_id, definition} ->
       %{definition: definition, message_id: message_id}
     end)
-  end
-
-  def get_definitions_by_value_all_languages(value, opts \\ []) do
-    prefix = Keyword.get(opts, :prefix, "")
-    pattern = "#{@i18n_key}:*:#{prefix}*"
-
-    pattern
-    |> Redix.keys!()
-    |> Enum.flat_map(fn definition_key ->
-      case String.split(definition_key, ":", parts: 3) do
-        ["i18n", _lang, message_id] when is_binary(message_id) ->
-          if String.starts_with?(message_id, prefix) and
-               read_definition(definition_key) == value do
-            [%{definition: value, message_id: message_id}]
-          else
-            []
-          end
-
-        _ ->
-          []
-      end
-    end)
-    |> Enum.uniq_by(& &1.message_id)
   end
 
   def list_by_lang(lang) do
