@@ -7,6 +7,7 @@ defmodule TdCache.UserCache do
   alias TdCache.Redix
 
   @props [:user_name, :full_name, :email, :external_id, :role]
+  @group_props [:name, :alias, :description, :external_id, :origin]
 
   defmodule Keys do
     @moduledoc false
@@ -164,6 +165,17 @@ defmodule TdCache.UserCache do
     GenServer.call(__MODULE__, :clear_users_cache)
   end
 
+  @doc """
+  Stores a user group in the cache, replacing any previously cached version of
+  the group.
+
+  The group must have an `:id`, a `:name` and an `:alias` (which can be `nil`).
+  The `:description`, `:external_id` and `:origin` are stored as well when they
+  are present in the group. Any other key is ignored.
+
+  Attributes which are `nil` are stored as empty strings, and are returned as
+  such by `get_group/1`, `get_group_by_name/1` and `list_groups/0`.
+  """
   def put_group(group) do
     GenServer.call(__MODULE__, {:put_group, group})
   end
@@ -516,7 +528,7 @@ defmodule TdCache.UserCache do
 
     [
       ["DEL", Keys.user_group(id)],
-      ["HSET", Keys.user_group(id), %{name: name, alias: group_alias}],
+      ["HSET", Keys.user_group(id), Map.take(group, @group_props)],
       ["SADD", Keys.group_ids(), id]
     ]
     |> remove_group_name_if_changed(old_name, name)

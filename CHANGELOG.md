@@ -6,6 +6,12 @@
 
 - [TD-8772] Cache `deprecated_at` on implementations so links can tell a deprecated implementation from a deleted one. `put` writes again when only `deprecated_at` changes
 
+## [8.15.3] 2026-12-01
+
+### Added
+
+- [TD-8763] Store the `description` and the optional `external_id` and `origin` of user groups in the cache, and return them with the rest of the group attributes from `UserCache.get_group/1`, `UserCache.get_group_by_name/1` and `UserCache.list_groups/0`. The `description` was not stored before
+
 ## [8.15.2] 2026-11-30
 
 ### Fixed
