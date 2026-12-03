@@ -236,6 +236,52 @@ defmodule TdCache.ImplementationCacheTest do
       create_link(id)
       assert ImplementationCache.referenced_ids("implementation_ref") == [id]
     end
+
+    test "reads deprecated_at back from redis", %{implementation: implementation} do
+      deprecated_at = DateTime.utc_now()
+      implementation = Map.put(implementation, :deprecated_at, deprecated_at)
+
+      assert {:ok, [11, 0, 1, 0]} = ImplementationCache.put(implementation)
+      assert {:ok, impl} = ImplementationCache.get(implementation.id)
+      assert Map.get(impl, :deprecated_at) == "#{deprecated_at}"
+    end
+  end
+
+  describe "ImplementationCache.put/2 with deprecated_at" do
+    test "writes again when only deprecated_at changes", %{implementation: implementation} do
+      assert {:ok, [10, 0, 1, 0]} = ImplementationCache.put(implementation)
+      assert {:ok, []} = ImplementationCache.put(implementation)
+
+      deprecated_at = DateTime.utc_now()
+      deprecated = Map.put(implementation, :deprecated_at, deprecated_at)
+
+      assert {:ok, [1, 0, 0, 0]} = ImplementationCache.put(deprecated)
+      assert {:ok, %{deprecated_at: cached}} = ImplementationCache.get(implementation.id)
+      assert cached == "#{deprecated_at}"
+    end
+
+    test "skips the write when deprecated_at is unchanged", %{implementation: implementation} do
+      deprecated = Map.put(implementation, :deprecated_at, DateTime.utc_now())
+
+      assert {:ok, [11, 0, 1, 0]} = ImplementationCache.put(deprecated)
+      assert {:ok, []} = ImplementationCache.put(deprecated)
+    end
+
+    test "writes again when deprecated_at is cleared", %{implementation: implementation} do
+      deprecated = Map.put(implementation, :deprecated_at, DateTime.utc_now())
+
+      assert {:ok, [11, 0, 1, 0]} = ImplementationCache.put(deprecated)
+      assert {:ok, [_ | _]} = ImplementationCache.put(%{deprecated | deprecated_at: nil})
+      assert {:ok, impl} = ImplementationCache.get(implementation.id)
+      assert Map.get(impl, :deprecated_at) == nil
+    end
+
+    test "force writes even when every date is unchanged", %{implementation: implementation} do
+      deprecated = Map.put(implementation, :deprecated_at, DateTime.utc_now())
+
+      assert {:ok, [11, 0, 1, 0]} = ImplementationCache.put(deprecated)
+      assert {:ok, [0, 0, 0, 0]} = ImplementationCache.put(deprecated, force: true)
+    end
   end
 
   defp create_link(implementation_id, concept_id \\ 8) do
