@@ -1,5 +1,11 @@
 # Changelog
 
+## [8.15.4] 2026-12-09
+
+### Added
+
+- [TD-8772] Cache `deprecated_at` on implementations so links can tell a deprecated implementation from a deleted one. `put` writes again when only `deprecated_at` changes
+
 ## [8.15.3] 2026-12-01
 
 ### Added
