@@ -1,5 +1,11 @@
 # Changelog
 
+## [8.15.5] 2026-12-14
+
+### Changed
+
+- [TD-8673] Update `decimal` to 3.2.1 in the lockfile, which fixes CVE-2026-137152 (slow parsing of numbers with a very long run of zeros in the fraction)
+
 ## [8.15.4] 2026-12-09
 
 ### Added
