@@ -58,9 +58,6 @@ defmodule TdCache.I18nCache do
     |> Enum.sort_by(& &1.message_id)
   end
 
-  # Reads the language index (`i18n:keys:<lang>`) and the matching definitions
-  # with `MGET`, instead of scanning the whole keyspace with `KEYS`. The prefix
-  # is compared as a plain string, so glob characters or colons in it are safe.
   def get_definitions_by_value(value, lang, opts) do
     prefix = Keyword.get(opts, :prefix, "")
     lang_key_prefix = i18n_definition_key(lang, "")
@@ -71,7 +68,7 @@ defmodule TdCache.I18nCache do
       |> Redix.command!()
       |> Enum.filter(&String.starts_with?(&1, key_prefix))
 
-    # The index can still list keys removed with delete/2; MGET returns nil for them
+    # delete/2 leaves keys in the index, so MGET can return nil for them
     keys
     |> read_definitions()
     |> Enum.zip(keys)

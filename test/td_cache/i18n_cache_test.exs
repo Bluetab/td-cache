@@ -182,7 +182,7 @@ defmodule TdCache.I18nCacheTest do
 
       put_messages(:en, [
         %{message_id: "fields.Priority [P1]*?.high", definition: "High"},
-        # matches the prefix read as a glob pattern, but not literally
+        # would match the prefix if its brackets and star were read as a glob
         %{message_id: "fields.Priority P1x.high", definition: "High"}
       ])
 
