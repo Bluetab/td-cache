@@ -4,7 +4,7 @@
 
 ### Added
 
-- [TD-8809] Find internationalization definitions by value across active languages, scoped by message prefix
+- [TD-8809] Find internationalization definitions by value across active languages, scoped by message prefix. Definitions are read through each language's key index and `MGET` instead of `KEYS`, so prefixes with glob characters or colons match literally
 
 ## [8.15.3] 2026-12-01
 
