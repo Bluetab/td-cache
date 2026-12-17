@@ -51,15 +51,32 @@ defmodule TdCache.I18nCache do
 
   def get_definitions_by_value(value, lang, opts \\ [])
 
+  def get_definitions_by_value(value, :all, opts) do
+    get_active_locales!()
+    |> Enum.flat_map(&get_definitions_by_value(value, &1, opts))
+    |> Enum.uniq_by(& &1.message_id)
+    |> Enum.sort_by(& &1.message_id)
+  end
+
   def get_definitions_by_value(value, lang, opts) do
     prefix = Keyword.get(opts, :prefix, "")
+    lang_key_prefix = i18n_definition_key(lang, "")
+    key_prefix = lang_key_prefix <> prefix
 
-    lang
-    |> map_keys_by_prefix(prefix)
-    |> Enum.filter(fn {_, v} -> v == value end)
-    |> Enum.map(fn {message_id, definition} ->
-      %{definition: definition, message_id: message_id}
+    keys =
+      ["SMEMBERS", i18n_lang_key(lang)]
+      |> Redix.command!()
+      |> Enum.filter(&String.starts_with?(&1, key_prefix))
+
+    # delete/2 leaves keys in the index, so MGET can return nil for them
+    keys
+    |> read_definitions()
+    |> Enum.zip(keys)
+    |> Enum.filter(fn {definition, _key} -> not is_nil(definition) and definition == value end)
+    |> Enum.map(fn {definition, key} ->
+      %{definition: definition, message_id: String.replace_prefix(key, lang_key_prefix, "")}
     end)
+    |> Enum.sort_by(& &1.message_id)
   end
 
   def list_by_lang(lang) do
@@ -168,6 +185,14 @@ defmodule TdCache.I18nCache do
       {:ok, message} ->
         message
     end
+  end
+
+  defp read_definitions([]), do: []
+
+  defp read_definitions(definition_keys) do
+    definition_keys
+    |> Enum.chunk_every(1000)
+    |> Enum.flat_map(&Redix.command!(["MGET" | &1]))
   end
 
   defp delete_lang(lang) do

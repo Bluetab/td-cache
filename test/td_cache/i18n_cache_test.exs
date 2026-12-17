@@ -6,7 +6,7 @@ defmodule TdCache.I18nCacheTest do
   alias TdCache.I18nCache
   alias TdCache.Redix
 
-  @langs ["en"]
+  @langs ["en", "es"]
 
   doctest TdCache.I18nCache
 
@@ -135,6 +135,104 @@ defmodule TdCache.I18nCacheTest do
                  definition: ^value
                }
              ] = I18nCache.get_definitions_by_value(value, lang_es, prefix: prefix)
+    end
+
+    test "get_definitions_by_value/3 finds values in every language and respects prefix",
+         %{
+           messages_en: {lang_en, messages_en},
+           messages_es: {lang_es, messages_es}
+         } do
+      put_messages(lang_en, messages_en)
+      put_messages(lang_es, messages_es)
+
+      value = "val2_es"
+
+      put_messages(lang_en, [
+        %{message_id: "another.prefix.val2", definition: value}
+      ])
+
+      assert [
+               %{message_id: "br.bar.val2", definition: ^value}
+             ] = I18nCache.get_definitions_by_value(value, :all, prefix: "br.bar")
+    end
+
+    test "get_definitions_by_value/3 returns all matching IDs across languages", %{
+      messages_en: {lang_en, _messages_en},
+      messages_es: {lang_es, _messages_es}
+    } do
+      value = "same translation"
+
+      put_messages(lang_en, [
+        %{message_id: "fields.option.one", definition: value},
+        %{message_id: "fields.option.two", definition: value}
+      ])
+
+      put_messages(lang_es, [
+        %{message_id: "fields.option.one", definition: value}
+      ])
+
+      assert [
+               %{message_id: "fields.option.one", definition: ^value},
+               %{message_id: "fields.option.two", definition: ^value}
+             ] = I18nCache.get_definitions_by_value(value, :all, prefix: "fields.option.")
+    end
+
+    test "get_definitions_by_value/3 matches a prefix with glob characters literally" do
+      prefix = "fields.Priority [P1]*?."
+
+      put_messages(:en, [
+        %{message_id: "fields.Priority [P1]*?.high", definition: "High"},
+        # would match the prefix if its brackets and star were read as a glob
+        %{message_id: "fields.Priority P1x.high", definition: "High"}
+      ])
+
+      put_messages(:es, [%{message_id: "fields.Priority [P1]*?.high", definition: "Alta"}])
+
+      assert [%{message_id: "fields.Priority [P1]*?.high", definition: "High"}] =
+               I18nCache.get_definitions_by_value("High", :en, prefix: prefix)
+
+      assert [%{message_id: "fields.Priority [P1]*?.high", definition: "Alta"}] =
+               I18nCache.get_definitions_by_value("Alta", :all, prefix: prefix)
+    end
+
+    test "get_definitions_by_value/3 supports a colon in the message id" do
+      put_messages(:en, [%{message_id: "fields.Type: main.one", definition: "One"}])
+      put_messages(:es, [%{message_id: "fields.Type: main.one", definition: "Uno"}])
+
+      prefix = "fields.Type: main."
+
+      assert [%{message_id: "fields.Type: main.one", definition: "Uno"}] =
+               I18nCache.get_definitions_by_value("Uno", :es, prefix: prefix)
+
+      assert [%{message_id: "fields.Type: main.one", definition: "Uno"}] =
+               I18nCache.get_definitions_by_value("Uno", :all, prefix: prefix)
+    end
+
+    test "get_definitions_by_value/3 ignores a message deleted with delete/2" do
+      put_messages(:en, [
+        %{message_id: "fields.option.one", definition: "Same"},
+        %{message_id: "fields.option.two", definition: "Same"}
+      ])
+
+      put_messages(:es, [%{message_id: "fields.option.two", definition: "Same"}])
+
+      I18nCache.delete(:en, "fields.option.two")
+      I18nCache.delete(:es, "fields.option.two")
+
+      assert [%{message_id: "fields.option.one", definition: "Same"}] =
+               I18nCache.get_definitions_by_value("Same", :en, prefix: "fields.option.")
+
+      assert [%{message_id: "fields.option.one", definition: "Same"}] =
+               I18nCache.get_definitions_by_value("Same", :all, prefix: "fields.option.")
+
+      assert [] = I18nCache.get_definitions_by_value("Same", :es, prefix: "fields.option.")
+
+      assert [] = I18nCache.get_definitions_by_value(nil, :en, prefix: "fields.option.")
+      assert [] = I18nCache.get_definitions_by_value(nil, :all, prefix: "fields.option.")
+    end
+
+    test "get_definitions_by_value/3 returns an empty list when value is absent" do
+      assert [] = I18nCache.get_definitions_by_value("missing", :all, prefix: "fields.option.")
     end
 
     test "get_active_locales! return all active locales", %{

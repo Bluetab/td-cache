@@ -1,5 +1,11 @@
 # Changelog
 
+## [8.15.6] 2026-12-17
+
+### Added
+
+- [TD-8809] Find internationalization definitions by value across active languages, scoped by message prefix. Definitions are read through each language's key index and `MGET` instead of `KEYS`, so prefixes with glob characters or colons match literally
+
 ## [8.15.5] 2026-12-14
 
 ### Changed
